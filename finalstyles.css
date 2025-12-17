@@ -1,0 +1,255 @@
+/* Custom background + basic styling */
+
+body {
+  margin: 20px;
+  background-color: #1b4d3e;      /* custom background color */
+  color: #ffffff;                 /* font color */
+  font-family: Arial, sans-serif; /* font family */
+}
+h1 {
+  text-align: center;
+}
+.nav {
+  margin-bottom: 12px;
+}
+
+a {
+  color: #ffe6a6;
+}
+
+.box {
+  background-color: #ffffff;
+  color: #111111;
+  border: 1px solid #cccccc;
+  padding: 12px;
+  margin: 12px 0;
+}
+
+/* centers the logo image */
+.image {
+  width: 320px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.small {
+  font-size: 14px;
+  color: #333333;
+}
+
+/* optional helper class if you paste a YouTube iframe later */
+.video {
+  text-align: center;
+}
+
+.video iframe {
+  width: 560px;
+  max-width: 100%;
+  height: 315px;
+}
+
+/* ===== Resume styles (scoped so Masters page is unaffected) ===== */
+
+.resume-page {
+  background-color: #f4f6f8; /* overrides green only on resume page */
+  color: #111;
+  margin: 0;               /* resume page can have its own spacing */
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* only affects h1 on resume page */
+.resume-page h1 {
+  text-align: left;
+}
+
+/* only affects nav on resume page */
+.resume-page .nav {
+  padding: 14px 18px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #d9d9d9;
+  margin-bottom: 0;
+}
+
+.resume-page .nav a {
+  color: #0b4aa2;
+  text-decoration: none;
+}
+
+.resume-page .nav a:hover {
+  text-decoration: underline;
+}
+
+.resume-page .page {
+  max-width: 900px;
+  margin: 22px auto;
+  padding: 0 16px 28px;
+}
+
+.resume-page .resume-header {
+  background-color: #ffffff;
+  border: 1px solid #d9d9d9;
+  padding: 18px;
+}
+
+.resume-page .name {
+  margin: 0 0 6px;
+  font-size: 34px;
+  letter-spacing: 0.2px;
+}
+
+.resume-page .contact {
+  margin: 0;
+  color: #333;
+  font-size: 14px;
+}
+
+.resume-page .contact a {
+  color: #0b4aa2;
+}
+
+.resume-page .section {
+  background-color: #ffffff;
+  border: 1px solid #d9d9d9;
+  margin-top: 14px;
+  padding: 16px 18px;
+}
+
+.resume-page .section h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  color: #1b2a3a;
+}
+
+.resume-page .item {
+  margin-bottom: 14px;
+}
+
+.resume-page .item-top {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.resume-page .item-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.resume-page .item-date {
+  font-size: 13px;
+  color: #444;
+}
+
+.resume-page .item-subtitle {
+  margin-top: 3px;
+  font-size: 14px;
+  color: #333;
+}
+
+.resume-page .bullets {
+  margin: 8px 0 0 18px;
+  line-height: 1.5;
+  color: #222;
+  font-size: 14px;
+}
+
+.resume-page .skills {
+  margin: 0 0 0 18px;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+/* ===== Game page styles (scoped) ===== */
+
+.game-page {
+  margin: 0;
+  background-color: #070b14;
+  color: #ffffff;
+  font-family: Arial, sans-serif;
+}
+
+.game-page .nav {
+  padding: 14px 18px;
+  background-color: rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 0;
+}
+
+.game-page .nav a {
+  color: #ffe6a6;
+  text-decoration: none;
+}
+
+.game-page .nav a:hover {
+  text-decoration: underline;
+}
+
+.game-page .wrap {
+  max-width: 1020px;
+  margin: 18px auto;
+  padding: 0 14px 30px;
+}
+
+.game-page .header h1 {
+  text-align: center;
+  margin: 10px 0 6px;
+  letter-spacing: 0.5px;
+}
+
+.game-page .sub {
+  text-align: center;
+  margin: 0 0 14px;
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.game-page .game-card {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 14px;
+}
+
+.game-page .hud {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.92);
+  margin-bottom: 10px;
+}
+
+.game-page canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.game-page .controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.game-page button {
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.25);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.game-page button:hover {
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.game-page .tip {
+  margin-top: 10px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+}

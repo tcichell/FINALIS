@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S’MORE DASH</title>
+  <link rel="stylesheet" href="finalstyles.css" />
+</head>
+
+<body class="game-page">
+  <div class="nav">
+    <a href="finalindex.html">Home</a> |
+    <a href="finalresume.html">Resume</a>
+  </div>
+
+  <main class="wrap">
+    <header class="header">
+      <h1>S’MORE DASH</h1>
+      <p class="sub">
+        Jump the marshmallow onto graham crackers & chocolate — don’t fall into the fire.
+        <br />
+        <strong>Space</strong>/<strong>W</strong>/<strong>↑</strong> jump • <strong>R</strong> restart • Click/Tap to jump
+      </p>
+    </header>
+
+    <section class="game-card">
+      <div class="hud">
+        <div>Score: <span id="score">0</span></div>
+        <div>Best: <span id="best">0</span></div>
+        <div>Speed: <span id="speed">1.0x</span></div>
+      </div>
+
+      <canvas id="game" width="960" height="440"></canvas>
+
+      <div class="controls">
+        <button id="startBtn" type="button">Start</button>
+        <button id="restartBtn" type="button">Restart</button>
+      </div>
+
+      <p class="tip">Tip: press jump right before you land — it will “buffer” and jump instantly on touchdown.</p>
+    </section>
+  </main>
+
+  <script>
+    // =========================
+    // S’MORE DASH (Smooth + Endless)
+    // =========================
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+    const speedEl = document.getElementById("speed");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    // Visual / world constants
+    const FIRE_TOP = H - 95;          // top of the fire region
+    const PLATFORM_H = 26;
+    const PLATFORM_MIN_Y = 140;       // keep platforms up (not too high/low)
+    const PLATFORM_MAX_Y = FIRE_TOP - 40; // IMPORTANT: always above fire with buffer
+    const PLAYER_R = 20;
+
+    // Physics
+    const GRAVITY = 2400;             // px/s^2
+    const JUMP_VEL = 840;             // px/s
+    const MAX_FALL = 1400;            // terminal velocity-ish
+
+    // Player
+    const player = {
+      x: 190,
+      y: 0,
+      vy: 0,
+      onGround: false
+    };
+
+    // Platforms are in "world coordinates"
+    // Each platform: { wx, y, w, h, type }
+    let platforms = [];
+
+    // Scrolling
+    let baseSpeed = 380;              // px/s
+    let scrollSpeed = baseSpeed;      // increases slowly
+    let worldOffset = 0;              // how far the world has scrolled (worldX = screenX + worldOffset)
+
+    // Spawning
+    let nextSpawnWX = 0;              // next platform spawn position (world x)
+    const SPAWN_AHEAD = 1400;         // keep platforms generated ahead of view
+
+    // State
+    let running = false;
+    let dead = false;
+    let score = 0;
+    let best = Number(localStorage.getItem("smoreDashBest") || 0);
+    bestEl.textContent = best.toString();
+
+    // Input buffering (makes it feel snappy)
+    let jumpQueued = false;
+    let jumpQueueTime = 0;
+    const JUMP_BUFFER = 0.12;         // seconds buffer
+    const COYOTE_TIME = 0.08;         // seconds after leaving platform you can still jump
+    let coyote = 0;
+
+    // Fixed timestep loop for smoothness
+    const FIXED_DT = 1 / 120;         // 120hz physics
+    let acc = 0;
+    let lastT = 0;
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function chooseType() {
+      return Math.random() < 0.58 ? "graham" : "chocolate";
+    }
+
+    function clamp(v, a, b) {
+      return Math.max(a, Math.min(b, v));
+    }
+
+    function resetGame() {
+      running = false;
+      dead = false;
+      score = 0;
+
+      scrollSpeed = baseSpeed;
+      worldOffset = 0;
+
+      jumpQueued = false;
+      jumpQueueTime = 0;
+      coyote = 0;
+
+      platforms = [];
+
+      // Start player on first platform
+      player.vy = 0;
+      player.onGround = true;
+
+      // Build initial runway
+      // Put some safe platforms at a consistent Y
+      const startY = FIRE_TOP - 70;
+      addPlatform(0, startY, 520, PLATFORM_H, "graham");
+      addPlatform(650, startY - 10, 280, PLATFORM_H, "chocolate");
+      addPlatform(1020, startY + 10, 300, PLATFORM_H, "graham");
+
+      // Place player on first platform
+      player.y = startY - PLAYER_R;
+
+      // Set next spawn after what we placed
+      nextSpawnWX = 1400;
+
+      updateHUD();
+      draw(true);
+    }
+
+    function addPlatform(wx, y, w, h, type) {
+      // Ensure platform stays above fire and within reasonable bounds
+      const safeY = clamp(y, PLATFORM_MIN_Y, PLATFORM_MAX_Y);
+      platforms.push({ wx, y: safeY, w, h, type });
+    }
+
+    function spawnPlatforms() {
+      // Spawn until far ahead in world space
+      const viewRightWX = worldOffset + W;
+      while (nextSpawnWX < viewRightWX + SPAWN_AHEAD) {
+        const gap = rand(140, 300);
+        const width = rand(190, 360);
+        const y = rand(PLATFORM_MIN_Y + 20, PLATFORM_MAX_Y - 10);
+        const type = chooseType();
+
+        nextSpawnWX += gap;
+        addPlatform(nextSpawnWX, y, width, PLATFORM_H, type);
+        nextSpawnWX += width;
+      }
+    }
+
+    function updateHUD() {
+      scoreEl.textContent = Math.floor(score).toString();
+      bestEl.textContent = best.toString();
+      const speedFactor = (scrollSpeed / baseSpeed);
+      speedEl.textContent = speedFactor.toFixed(1) + "x";
+    }
+
+    function die() {
+      dead = true;
+      running = false;
+      draw(false);
+      drawBanner("TOASTED!", "Press R or Restart");
+    }
+
+    function requestJump() {
+      // buffer jump
+      jumpQueued = true;
+      jumpQueueTime = JUMP_BUFFER;
+
+      if (!running && !dead) {
+        running = true;
+        lastT = 0;
+        acc = 0;
+        requestAnimationFrame(loop);
+      }
+    }
+
+    function restart() {
+      resetGame();
+      running = true;
+      lastT = 0;
+      acc = 0;
+      requestAnimationFrame(loop);
+    }
+
+    function loop(t) {
+      if (!running) return;
+      if (!lastT) lastT = t;
+
+      let frameDt = (t - lastT) / 1000;
+      lastT = t;
+
+      // avoid giant dt on tab switch
+      frameDt = Math.min(0.05, frameDt);
+      acc += frameDt;
+
+      // multiple fixed updates for smooth physics
+      while (acc >= FIXED_DT) {
+        step(FIXED_DT);
+        acc -= FIXED_DT;
+        if (dead) break;
+      }
+
+      draw(false);
+
+      if (!dead) requestAnimationFrame(loop);
+    }
+
+    function step(dt) {
+      // Increase speed slowly (but keep it sane)
+      scrollSpeed = Math.min(980, scrollSpeed + dt * 10);
+
+      // Move world forward
+      worldOffset += scrollSpeed * dt;
+
+      // Spawn more ahead
+      spawnPlatforms();
+
+      // Remove platforms far behind
+      const viewLeftWX = worldOffset;
+      platforms = platforms.filter(p => (p.wx + p.w) > (viewLeftWX - 400));
+
+      // Jump buffer timers
+      if (jumpQueued) {
+        jumpQueueTime -= dt;
+        if (jumpQueueTime <= 0) jumpQueued = false;
+      }
+
+      // Coyote time update
+      if (player.onGround) {
+        coyote = COYOTE_TIME;
+      } else {
+        coyote = Math.max(0, coyote - dt);
+      }
+
+      // Execute buffered jump if allowed
+      if (jumpQueued && (player.onGround || coyote > 0)) {
+        player.vy = -JUMP_VEL;
+        player.onGround = false;
+        coyote = 0;
+        jumpQueued = false;
+      }
+
+      // Physics
+      player.vy = Math.min(MAX_FALL, player.vy + GRAVITY * dt);
+      player.y += player.vy * dt;
+
+      // Collision (landing only)
+      player.onGround = false;
+
+      // Determine player world x (player is fixed on screen, world moves)
+      const playerWX = worldOffset + player.x;
+
+      for (const p of platforms) {
+        // Only consider platforms near player in x
+        if (playerWX + PLAYER_R < p.wx || playerWX - PLAYER_R > p.wx + p.w) continue;
+
+        // If falling and crossing platform top, land
+        const top = p.y;
+        const prevY = player.y - player.vy * dt;
+
+        if (player.vy >= 0 && prevY <= top - PLAYER_R && player.y >= top - PLAYER_R) {
+          player.y = top - PLAYER_R;
+          player.vy = 0;
+          player.onGround = true;
+        }
+      }
+
+      // Death if you fall into fire
+      if (player.y > FIRE_TOP + 55) {
+        die();
+        return;
+      }
+
+      // Score increases with time + speed
+      const speedFactor = scrollSpeed / baseSpeed;
+      score += dt * 12 * speedFactor;
+
+      const shown = Math.floor(score);
+      if (shown > best) {
+        best = shown;
+        localStorage.setItem("smoreDashBest", String(best));
+      }
+
+      updateHUD();
+    }
+
+    // =========================
+    // Drawing
+    // =========================
+
+    function draw(initial) {
+      drawBackground();
+      drawPlatforms();
+      drawFire();
+      drawPlayer();
+
+      if (!running && !dead) {
+        drawBanner("S’MORE DASH", "Press Start or Space to jump");
+      }
+    }
+
+    function drawBackground() {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, "#0f2340");
+      g.addColorStop(1, "#070b14");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      // Stars
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 90; i++) {
+        const x = (i * 101) % W;
+        const y = (i * 61) % (H - 140);
+        ctx.fillRect(x, y, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+
+      // Distant hills
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.moveTo(0, H - 150);
+      for (let x = 0; x <= W; x += 80) {
+        ctx.quadraticCurveTo(x + 40, H - 220 - (x % 160) * 0.25, x + 80, H - 150);
+      }
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawFire() {
+      const y = FIRE_TOP;
+      const fireGrad = ctx.createLinearGradient(0, y, 0, H);
+      fireGrad.addColorStop(0, "#ffb000");
+      fireGrad.addColorStop(0.55, "#ff3d00");
+      fireGrad.addColorStop(1, "#6a0000");
+      ctx.fillStyle = fireGrad;
+      ctx.fillRect(0, y, W, H - y);
+
+      // flames
+      const t = performance.now() * 0.004;
+      ctx.fillStyle = "rgba(255, 225, 135, 0.85)";
+      for (let x = 0; x < W; x += 34) {
+        const h = 16 + 12 * Math.sin(t + x * 0.02);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 17, y - h);
+        ctx.lineTo(x + 34, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function drawPlatforms() {
+      const viewLeftWX = worldOffset;
+
+      for (const p of platforms) {
+        const x = p.wx - viewLeftWX;
+        if (x + p.w < -100 || x > W + 100) continue;
+
+        if (p.type === "graham") {
+          ctx.fillStyle = "#d6b27a";
+          ctx.fillRect(x, p.y, p.w, p.h);
+
+          ctx.strokeStyle = "rgba(0,0,0,0.25)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, p.y + 1, p.w - 2, p.h - 2);
+
+          ctx.fillStyle = "rgba(0,0,0,0.14)";
+          for (let xx = x + 18; xx < x + p.w - 10; xx += 38) {
+            for (let yy = p.y + 6; yy < p.y + p.h - 4; yy += 10) {
+              ctx.fillRect(xx, yy, 3, 3);
+            }
+          }
+        } else {
+          ctx.fillStyle = "#4a2a1a";
+          ctx.fillRect(x, p.y, p.w, p.h);
+
+          ctx.strokeStyle = "rgba(255,255,255,0.10)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, p.y + 1, p.w - 2, p.h - 2);
+
+          ctx.strokeStyle = "rgba(0,0,0,0.35)";
+          ctx.lineWidth = 2;
+          for (let xx = x + 46; xx < x + p.w; xx += 64) {
+            ctx.beginPath();
+            ctx.moveTo(xx, p.y);
+            ctx.lineTo(xx, p.y + p.h);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    function drawPlayer() {
+      // shadow
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(player.x, player.y + PLAYER_R + 10, 18, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // marshmallow
+      ctx.fillStyle = "#f6f1e8";
+      roundRect(player.x - 18, player.y - 22, 36, 44, 12, true);
+
+      // toasted tint
+      ctx.fillStyle = "rgba(120, 70, 30, 0.28)";
+      roundRect(player.x - 18, player.y + 4, 36, 18, 10, true);
+
+      // face
+      ctx.fillStyle = "#2a2a2a";
+      ctx.fillRect(player.x - 7, player.y - 4, 3, 3);
+      ctx.fillRect(player.x + 4, player.y - 4, 3, 3);
+      ctx.fillRect(player.x - 2, player.y + 2, 4, 2);
+    }
+
+    function roundRect(x, y, w, h, r, fill) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+      if (fill) ctx.fill();
+    }
+
+    function drawBanner(title, subtitle) {
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = "rgba(0,0,0,0.75)";
+      ctx.fillRect(W/2 - 240, H/2 - 90, 480, 180);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(255,255,255,0.25)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(W/2 - 240, H/2 - 90, 480, 180);
+
+      ctx.fillStyle = "#ffe6a6";
+      ctx.textAlign = "center";
+      ctx.font = "28px system-ui, -apple-system, Arial";
+      ctx.fillText(title, W/2, H/2 - 18);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "16px system-ui, -apple-system, Arial";
+      ctx.fillText(subtitle, W/2, H/2 + 18);
+      ctx.restore();
+    }
+
+    // =========================
+    // Controls
+    // =========================
+    startBtn.addEventListener("click", () => {
+      if (dead) resetGame();
+      running = true;
+      lastT = 0;
+      acc = 0;
+      requestAnimationFrame(loop);
+    });
+
+    restartBtn.addEventListener("click", () => restart());
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === " " || k === "w" || k === "arrowup") {
+        e.preventDefault();
+        requestJump();
+      }
+      if (k === "r") restart();
+    });
+
+    canvas.addEventListener("pointerdown", () => requestJump());
+
+    // init
+    resetGame();
+  </script>
+</body>
+</html>
